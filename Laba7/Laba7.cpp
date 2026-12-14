@@ -22,194 +22,101 @@ struct Contact {
 
 const int MAX_RECORDS = 100;
 
-vector<string> splitFields(const string& line) {
+// --- разбиение строки по ';' ---
+vector<string> splitFields(string line) {
   vector<string> fields;
   size_t start = 0;
-
   while (true) {
-    size_t separator = line.find(';', start);
-    if (separator == string::npos) {
+    size_t sep = line.find(';', start);
+    if (sep == string::npos) {
       fields.push_back(line.substr(start));
-      break;
+      return fields;
     }
-    fields.push_back(line.substr(start, separator - start));
-    start = separator + 1;
+    fields.push_back(line.substr(start, sep - start));
+    start = sep + 1;
   }
-
-  return fields;
 }
 
-bool isValidDate(const string& date) {
-  bool result = true;
-  int year;
-  int month;
-  int day;
-  int daysInMonth;
+// --- чтение файла ---
+bool readRecords(string path, vector<Contact>& contacts) {
+  ifstream input(path);
+  if (!input) { cout << "ERROR input\n"; return false; }
 
-  if (date.size() != 10 || date[4] != '-' || date[7] != '-') {
-    result = false;
-  }
-
-  if (result) {
-    for (int i = 0; i < 10; ++i) {
-      if (i != 4 && i != 7 && (date[i] < '0' || date[i] > '9')) {
-        result = false;
-      }
-    }
-  }
-
-  if (result) {
-    year = (date[0] - '0') * 1000 + (date[1] - '0') * 100
-         + (date[2] - '0') * 10 + (date[3] - '0');
-    month = (date[5] - '0') * 10 + (date[6] - '0');
-    day = (date[8] - '0') * 10 + (date[9] - '0');
-
-    if (month < 1 || month > 12 || day < 1) {
-      result = false;
-    } else {
-      daysInMonth = 31;
-      if (month == 4 || month == 6 || month == 9 || month == 11) {
-        daysInMonth = 30;
-      } else if (month == 2) {
-        daysInMonth = 28;
-        if (year % 400 == 0 || (year % 4 == 0 && year % 100 != 0)) {
-          daysInMonth = 29;
-        }
-      }
-      if (day > daysInMonth) {
-        result = false;
-      }
-    }
-  }
-
-  return result;
-}
-
-bool readRecords(const string& inputPath, vector<Contact>& contacts) {
-  ifstream input(inputPath);
   string line;
   int lineNumber = 0;
 
-  if (!input) {
-    cout << "ERROR input\n";
-    return false;
-  }
-
   while (getline(input, line)) {
     ++lineNumber;
+    if (!line.empty() && line.back() == '\r') line.pop_back();
 
-    if (!line.empty() && line.back() == '\r') {
-      line.pop_back();
-    }
-
-    vector<string> fields = splitFields(line);
-    if (fields.size() != 5) {
-      cout << "ERROR line " << lineNumber << "\n";
-      return false;
-    }
-    if (fields[0].empty() || fields[1].empty() || fields[3].empty() || fields[4].empty()) {
-      cout << "ERROR line " << lineNumber << "\n";
-      return false;
-    }
-    if (!isValidDate(fields[2])) {
-      cout << "ERROR line " << lineNumber << "\n";
-      return false;
-    }
-    if ((int)contacts.size() >= MAX_RECORDS) {
+    vector<string> f = splitFields(line);
+    if (f.size() != 5 ||
+      f[0].empty() || f[1].empty() || f[3].empty() || f[4].empty() ||
+      (int)contacts.size() >= MAX_RECORDS) {
       cout << "ERROR line " << lineNumber << "\n";
       return false;
     }
 
-    Contact current;
-    current.lastName = fields[0];
-    current.firstName = fields[1];
-    current.birthDate = fields[2];
-    current.address = fields[3];
-    current.phone = fields[4];
-    contacts.push_back(current);
+    contacts.push_back({ f[0], f[1], f[2], f[3], f[4] });
   }
 
-  if (input.bad()) {
-    cout << "ERROR read\n";
-    return false;
-  }
-
+  if (input.bad()) { cout << "ERROR read\n"; return false; }
   return true;
 }
 
-string makeReport(const vector<Contact>& contacts, const string& street) {
+// --- отчёт ---
+string makeReport(const vector<Contact>& contacts, string street) {
   ostringstream report;
-  int foundCount = 0;
-
   report << "Street: " << street << "\n";
-  for (int i = 0; i < (int)contacts.size(); ++i) {
-    if (contacts[i].address.find(street) != string::npos) {
-      report << contacts[i].lastName << " " << contacts[i].firstName << " "
-             << contacts[i].birthDate << " " << contacts[i].address << " "
-             << contacts[i].phone << "\n";
-      ++foundCount;
+
+  int found = 0;
+  for (const Contact& c : contacts) {
+    if (c.address.find(street) != string::npos) {
+      report << c.lastName << " " << c.firstName << " "
+             << c.birthDate << " " << c.address << " " << c.phone << "\n";
+      ++found;
     }
   }
 
-  if (foundCount == 0) {
-    report << "EMPTY\n";
-  }
-  report << "Found: " << foundCount << "\n";
+  report << (found ? "" : "EMPTY\n");
+  report << "Found: " << found << "\n";
 
   if (contacts.empty()) {
-    report << "Youngest: NONE\n";
-    report << "Oldest: NONE\n";
-  } else {
-    int youngestIndex = 0;
-    int oldestIndex = 0;
-    for (int i = 1; i < (int)contacts.size(); ++i) {
-      if (contacts[i].birthDate > contacts[youngestIndex].birthDate) {
-        youngestIndex = i;
-      }
-      if (contacts[i].birthDate < contacts[oldestIndex].birthDate) {
-        oldestIndex = i;
-      }
-    }
-    report << "Youngest: " << contacts[youngestIndex].lastName << " "
-           << contacts[youngestIndex].firstName << " "
-           << contacts[youngestIndex].birthDate << "\n";
-    report << "Oldest: " << contacts[oldestIndex].lastName << " "
-           << contacts[oldestIndex].firstName << " "
-           << contacts[oldestIndex].birthDate << "\n";
+    report << "Youngest: NONE\nOldest: NONE\n";
+    return report.str();
   }
+
+  int youngest = 0, oldest = 0;
+  for (int i = 1; i < (int)contacts.size(); ++i) {
+    if (contacts[i].birthDate > contacts[youngest].birthDate) youngest = i;
+    if (contacts[i].birthDate < contacts[oldest].birthDate)   oldest = i;
+  }
+  report << "Youngest: " << contacts[youngest].lastName << " "
+         << contacts[youngest].firstName << " " << contacts[youngest].birthDate << "\n";
+  report << "Oldest: " << contacts[oldest].lastName << " "
+         << contacts[oldest].firstName << " " << contacts[oldest].birthDate << "\n";
 
   return report.str();
 }
 
+// --- main ---
 int main() {
-  const string inputPath = "input.txt";
-  const string outputPath = "output.txt";
   string street;
   vector<Contact> contacts;
 
   cout << "Street: ";
   getline(cin, street);
 
-  if (!readRecords(inputPath, contacts)) {
-    return 1;
-  }
+  if (!readRecords("input.txt", contacts)) return 1;
 
-  string reportText = makeReport(contacts, street);
+  string text = makeReport(contacts, street);
 
-  ofstream output(outputPath);
-  if (!output) {
-    cout << "ERROR output\n";
-    return 1;
-  }
-
-  output << reportText;
+  ofstream output("output.txt");
+  if (!output) { cout << "ERROR output\n"; return 1; }
+  output << text;
   output.flush();
-  if (!output) {
-    cout << "ERROR write\n";
-    return 1;
-  }
+  if (!output) { cout << "ERROR write\n"; return 1; }
 
-  cout << reportText;
-
+  cout << text;
   return 0;
 }
