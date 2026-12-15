@@ -22,7 +22,6 @@ struct Contact {
 
 const int MAX_RECORDS = 100;
 
-// --- разбиение строки по ';' ---
 vector<string> splitFields(string line) {
   vector<string> fields;
   size_t start = 0;
@@ -37,7 +36,6 @@ vector<string> splitFields(string line) {
   }
 }
 
-// --- чтение файла ---
 bool readRecords(string path, vector<Contact>& contacts) {
   ifstream input(path);
   if (!input) { cout << "ERROR input\n"; return false; }
@@ -64,7 +62,6 @@ bool readRecords(string path, vector<Contact>& contacts) {
   return true;
 }
 
-// --- отчёт ---
 string makeReport(const vector<Contact>& contacts, string street) {
   ostringstream report;
   report << "Street: " << street << "\n";
@@ -99,7 +96,6 @@ string makeReport(const vector<Contact>& contacts, string street) {
   return report.str();
 }
 
-// --- main ---
 int main() {
   string street;
   vector<Contact> contacts;
